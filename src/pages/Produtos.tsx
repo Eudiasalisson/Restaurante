@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Plus, Search, Pencil, Upload, ImageIcon, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Pencil, Upload, ImageIcon, Trash2, AlertTriangle, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { usePagination } from '@/hooks/usePagination';
@@ -183,6 +183,30 @@ export default function Produtos() {
     setDeleteTarget(null);
   };
 
+  // Exporta todos os produtos (ignora busca/paginação) com dados fiscais, para a contabilidade.
+  const exportarPlanilha = async () => {
+    const XLSX = await import('xlsx');
+    const linhas = items.map(p => ({
+      'Código': p.codigo ?? '',
+      'Produto': p.nome,
+      'Descrição': p.descricao ?? '',
+      'Categoria': p.categorias?.nome ?? '',
+      'Unidade': p.unidade || 'UN',
+      'NCM': p.ncm ?? '',
+      'CFOP': p.cfop ?? '',
+      'CST/CSOSN': p.cst_csosn ?? '',
+      'Alíquota ICMS (%)': p.aliquota_icms ?? '',
+      'Preço de venda': Number(p.preco_venda),
+      'Preço de custo': p.preco_custo ?? '',
+      'Ativo': p.ativo ? 'Sim' : 'Não',
+    }));
+    const ws = XLSX.utils.json_to_sheet(linhas);
+    ws['!cols'] = [8, 40, 40, 20, 8, 12, 8, 11, 16, 14, 14, 6].map(wch => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Produtos');
+    XLSX.writeFile(wb, `produtos-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -190,11 +214,14 @@ export default function Produtos() {
           <h1 className="text-2xl font-serif text-foreground">Produtos</h1>
           <p className="text-sm text-muted-foreground">{items.length} cadastrados</p>
         </div>
-        {perms.pode_criar ? (
-          <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> Novo</Button>
-        ) : (
-          <Button size="sm" disabled title="Sem permissão para criar produtos"><Plus className="h-4 w-4 mr-1" /> Novo</Button>
-        )}
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={exportarPlanilha} disabled={!items.length}><Download className="h-4 w-4 mr-1" /> Exportar planilha</Button>
+          {perms.pode_criar ? (
+            <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> Novo</Button>
+          ) : (
+            <Button size="sm" disabled title="Sem permissão para criar produtos"><Plus className="h-4 w-4 mr-1" /> Novo</Button>
+          )}
+        </div>
       </div>
 
       <div className="flex gap-3">
